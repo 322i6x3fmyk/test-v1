@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>スマホ断ちバスターズ - 誘惑モンスターを倒せ！</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@400;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        .font-game {
+            font-family: 'Dela Gothic One', cursive;
+        }
+
+        /* Monster Floating Animation */
+        @keyframes floatMonster {
+            0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); }
+            50% { transform: translateY(-12px) rotate(2deg) scale(1.03); }
+        }
+
+        /* Pulse aura effect */
+        @keyframes auraPulse {
+            0%, 100% { opacity: 0.4; transform: scale(0.95); }
+            50% { opacity: 0.8; transform: scale(1.1); }
+        }
+
+        /* Warning shaking */
+        @keyframes shakeHard {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            20% { transform: translate(-8px, 6px) rotate(-3deg); }
+            40% { transform: translate(8px, -6px) rotate(3deg); }
+            60% { transform: translate(-8px, -6px) rotate(-2deg); }
+            80% { transform: translate(8px, 6px) rotate(2deg); }
+        }
+
+        .animate-monster {
+            animation: floatMonster 3s ease-in-out infinite;
+        }
+
+        .animate-aura {
+            animation: auraPulse 2.5s ease-in-out infinite;
+        }
+
+        .animate-shake {
+            animation: shakeHard 0.3s ease-in-out infinite;
+        }
+
+        /* Glowing buttons */
+        .btn-glow {
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.6);
+            transition: all 0.2s ease;
+        }
+        .btn-glow:active {
+            transform: scale(0.96);
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.4);
+        }
+
+        .btn-green-glow {
+            box-shadow: 0 0 20px rgba(34, 197, 94, 0.6);
+        }
+
+        /* Glassmorphism */
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col justify-between bg-slate-950">
+
+    <canvas id="bgCanvas" class="fixed inset-0 pointer-events-none z-0 opacity-40"></canvas>
+
+    <!-- MAIN CONTAINER -->
+    <div id="app" class="relative z-10 h-full w-full max-w-md mx-auto flex flex-col justify-between p-4 pb-20 overflow-y-auto">
+
+        <!-- HEADER: User Level & Coins -->
+        <header class="flex justify-between items-center glass-panel p-3 rounded-2xl shadow-lg border-slate-700">
+            <div class="flex items-center space-x-3">
+                <div class="relative">
+                    <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center font-game text-xl shadow-md border border-indigo-400">
+                        <i class="fa-solid me-1 fa-shield-halved text-amber-300"></i>
+                    </div>
+                    <span id="playerLevel" class="absolute -bottom-1 -right-1 bg-amber-500 text-slate-950 text-xs font-black px-1.5 py-0.5 rounded-full border border-amber-300 shadow">Lv.1</span>
+                </div>
+                <div>
+                    <h2 class="text-xs text-slate-400 font-bold uppercase tracking-wider">防衛マスター</h2>
+                    <p id="playerTitle" class="text-sm font-bold text-amber-300">夜ふかし見習い</p>
+                </div>
+            </div>
+
+            <!-- Gold & Streak -->
+            <div class="flex items-center space-x-3">
+                <div class="flex items-center bg-slate-900/80 px-3 py-1.5 rounded-xl border border-amber-500/30">
+                    <i class="fa-solid fa-coins text-amber-400 me-1.5 text-base"></i>
+                    <span id="playerCoins" class="font-bold text-amber-300 text-sm">0</span>
+                </div>
+                <div class="flex items-center bg-slate-900/80 px-3 py-1.5 rounded-xl border border-orange-500/30">
+                    <i class="fa-solid fa-fire text-orange-500 me-1 text-base"></i>
+                    <span id="playerStreak" class="font-bold text-orange-400 text-sm">0日</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- VIEW 1: BATTLE SCREEN (HOME) -->
+        <main id="viewBattle" class="flex-1 flex flex-col justify-center items-center my-4 space-y-4">
+            
+            <!-- Monster Stage Area -->
+            <div class="relative w-full flex flex-col items-center justify-center py-4">
+                
+                <!-- Aura Glow -->
+                <div id="monsterAura" class="absolute w-56 h-56 rounded-full bg-red-600/30 filter blur-2xl animate-aura pointer-events-none"></div>
+
+                <!-- Speech Bubble -->
+                <div class="relative z-10 mb-4 bg-slate-800/90 border-2 border-red-500/50 text-red-200 px-4 py-2 rounded-2xl text-center text-xs sm:text-sm font-bold shadow-xl max-w-[85%] animate-bounce">
+                    <span id="monsterQuote">「フフフ…SNSの無限ループから抜け出せるかな！？」</span>
+                    <div class="absolute -bottom-2 left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-8 border-l-transparent border-r-8 border-r-transparent border-t-8 border-t-slate-800"></div>
+                </div>
+
+                <!-- Monster Visual -->
+                <div class="relative my-2">
+                    <div id="monsterAvatar" class="text-8xl sm:text-9xl filter drop-shadow-[0_10px_20px_rgba(225,29,72,0.5)] animate-monster transition-transform duration-300">
+                        😈
+                    </div>
+                </div>
+
+                <!-- Monster Stats -->
+                <div class="text-center space-y-1">
+                    <span id="monsterTag" class="inline-block bg-red-950 text-red-400 text-xs font-black px-2.5 py-0.5 rounded-full border border-red-800">強敵出現中</span>
+                    <h1 id="monsterName" class="text-xl sm:text-2xl font-game text-white tracking-wide drop-shadow-md">無限ショート動画スライム</h1>
+                    <p id="monsterDesc" class="text-xs text-slate-400">倒すと 💰50 コイン 獲得！</p>
+                </div>
+            </div>
+
+            <!-- Timer Selector (Super Intuitive) -->
+            <div class="w-full glass-panel p-4 rounded-3xl space-y-3 border-slate-700/80 shadow-2xl">
+                <div class="flex justify-between items-center text-xs font-bold text-slate-300">
+                    <span><i class="fa-solid fa-hourglass-start me-1 text-indigo-400"></i>スマホ断ち時間</span>
+                    <span id="timerPresetLabel" class="text-indigo-400 font-game text-sm">30分</span>
+                </div>
+
+                <!-- Quick Presets -->
+                <div class="grid grid-cols-4 gap-2">
+                    <button onclick="setTimerPreset(15)" class="timer-btn py-2 bg-slate-800 border border-slate-700 hover:border-indigo-500 rounded-xl text-xs font-bold transition text-slate-200">15分</button>
+                    <button onclick="setTimerPreset(30)" class="timer-btn py-2 bg-indigo-600 border border-indigo-400 rounded-xl text-xs font-bold transition text-white shadow-md">30分</button>
+                    <button onclick="setTimerPreset(60)" class="timer-btn py-2 bg-slate-800 border border-slate-700 hover:border-indigo-500 rounded-xl text-xs font-bold transition text-slate-200">1時間</button>
+                    <button onclick="setTimerPreset(480)" class="timer-btn py-2 bg-slate-800 border border-slate-700 hover:border-indigo-500 rounded-xl text-xs font-bold transition text-slate-200">朝まで(8h)</button>
+                </div>
+
+                <!-- Custom Slider -->
+                <div class="pt-1">
+                    <input type="range" id="timerSlider" min="5" max="480" step="5" value="30" oninput="onSliderChange(this.value)" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+                    <div class="flex justify-between text-[10px] text-slate-500 font-bold px-1 mt-1">
+                        <span>5分</span>
+                        <span>2時間</span>
+                        <span>4時間</span>
+                        <span>8時間</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Big Action Start Button -->
+            <button id="btnStartDefense" onclick="startDefense()" class="w-full py-4 bg-gradient-to-r from-red-600 via-rose-600 to-orange-600 text-white font-game text-lg sm:text-xl rounded-2xl btn-glow flex items-center justify-center space-x-3 border border-rose-400">
+                <i class="fa-solid fa-shield-cat text-2xl animate-pulse"></i>
+                <span>防衛開始（スマホを伏せる！）</span>
+            </button>
+        </main>
+
+        <!-- VIEW 2: DEFENSE ACTIVE SCREEN (COUNTDOWN) -->
+        <main id="viewActive" class="hidden flex-1 flex flex-col justify-between items-center my-4 text-center">
+            
+            <div class="mt-4 space-y-2">
+                <div class="inline-flex items-center bg-indigo-950/80 border border-indigo-500/50 px-4 py-1.5 rounded-full text-indigo-300 text-xs font-bold animate-pulse">
+                    <span class="w-2 h-2 rounded-full bg-indigo-400 me-2 animate-ping"></span> 結界作動中！スマホを閉じよう
+                </div>
+                <h2 id="activeMonsterName" class="text-sm font-bold text-slate-400">VS 無限ショート動画スライム</h2>
+            </div>
+
+            <!-- Central Countdown Display -->
+            <div class="relative my-auto flex flex-col items-center justify-center">
+                
+                <!-- Glowing Pulsing Circle -->
+                <div class="w-64 h-64 sm:w-72 sm:h-72 rounded-full border-4 border-indigo-500/30 flex flex-col items-center justify-center relative glass-panel shadow-[0_0_50px_rgba(99,102,241,0.25)]">
+                    
+                    <div id="activeMonsterVisual" class="text-6xl mb-2 animate-monster">😈</div>
+                    
+                    <!-- Countdown Text -->
+                    <div id="countdownDisplay" class="font-game text-4xl sm:text-5xl text-white tracking-widest my-1 drop-shadow-lg">
+                        00:30:00
+                    </div>
+
+                    <p class="text-xs text-indigo-300 font-bold px-4">画面を伏せて集中しよう！</p>
+                </div>
+            </div>
+
+            <!-- Status Info & Give up -->
+            <div class="w-full space-y-3">
+                <div class="p-3 bg-slate-900/90 rounded-2xl border border-slate-800 text-xs text-slate-400">
+                    <i class="fa-solid fa-circle-info text-amber-400 me-1"></i> アプリを閉じたり他画面へ移ると<b>攻撃</b>を受けます！
+                </div>
+
+                <button onclick="confirmGiveUp()" class="w-full py-3 bg-slate-800/80 hover:bg-slate-800 text-slate-400 text-xs font-bold rounded-xl border border-slate-700 transition">
+                    降伏する（モンスターに負ける）
+                </button>
+            </div>
+        </main>
+
+        <!-- VIEW 3: ENCYCLOPEDIA (MONSTER BOOK) -->
+        <main id="viewBook" class="hidden flex-1 flex flex-col space-y-3 my-2 overflow-hidden">
+            <div class="flex justify-between items-center">
+                <h2 class="font-game text-lg text-amber-300"><i class="fa-solid fa-book-skull me-2"></i>誘惑モンスター図鑑</h2>
+                <span id="bookProgress" class="text-xs bg-slate-800 px-2.5 py-1 rounded-full text-slate-300 font-bold">0/6 解放</span>
+            </div>
+
+            <!-- Monster List Container -->
+            <div id="monsterList" class="flex-1 overflow-y-auto pr-1 grid grid-cols-2 gap-3">
+                <!-- Dynamically generated -->
+            </div>
+        </main>
+
+        <!-- VIEW 4: SHOP / BASE UPGRADE -->
+        <main id="viewShop" class="hidden flex-1 flex flex-col space-y-3 my-2 overflow-hidden">
+            <div class="flex justify-between items-center">
+                <h2 class="font-game text-lg text-indigo-300"><i class="fa-solid fa-store me-2"></i>防衛ショップ & 拠点</h2>
+                <span class="text-xs text-slate-400">ゴールドでアイテム強化</span>
+            </div>
+
+            <div id="shopList" class="flex-1 overflow-y-auto pr-1 space-y-3">
+                <!-- Dynamically generated -->
+            </div>
+        </main>
+
+        <!-- BOTTOM NAVIGATION -->
+        <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-slate-900/95 border-t border-slate-800 p-2 flex justify-around items-center z-20 backdrop-blur-md">
+            <button onclick="switchTab('battle')" id="navBattle" class="nav-btn flex flex-col items-center p-2 text-rose-500 font-bold transition">
+                <i class="fa-solid fa-shield-halved text-lg"></i>
+                <span class="text-[10px] mt-0.5">防衛バトル</span>
+            </button>
+            <button onclick="switchTab('book')" id="navBook" class="nav-btn flex flex-col items-center p-2 text-slate-400 font-bold hover:text-slate-200 transition">
+                <i class="fa-solid fa-book-skull text-lg"></i>
+                <span class="text-[10px] mt-0.5">図鑑</span>
+            </button>
+            <button onclick="switchTab('shop')" id="navShop" class="nav-btn flex flex-col items-center p-2 text-slate-400 font-bold hover:text-slate-200 transition">
+                <i class="fa-solid fa-store text-lg"></i>
+                <span class="text-[10px] mt-0.5">強化・ショップ</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- MODAL: WARNING (INTERRUPTED) -->
+    <div id="modalWarning" class="hidden fixed inset-0 z-50 bg-red-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-red-500 rounded-3xl p-6 text-center max-w-xs w-full shadow-2xl animate-shake space-y-4">
+            <div class="text-7xl">🚨</div>
+            <h3 class="font-game text-xl text-red-500">警 告 ！</h3>
+            <p class="text-xs text-slate-200 leading-relaxed font-bold">
+                スマホを開いたため、モンスターの猛攻撃を受けています！<br><span class="text-amber-400">すぐにスマホを伏せてください！</span>
+            </p>
+            <button onclick="closeWarningModal()" class="w-full py-3 bg-red-600 hover:bg-red-500 text-white font-game text-sm rounded-xl shadow-lg border border-red-400">
+                防御を再開する！
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL: RESULT (VICTORY) -->
+    <div id="modalVictory" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-amber-400 rounded-3xl p-6 text-center max-w-sm w-full shadow-2xl space-y-4 relative overflow-hidden">
+            <div class="absolute -top-12 -left-12 w-32 h-32 bg-amber-500/20 rounded-full filter blur-xl"></div>
+            
+            <div class="text-7xl animate-bounce">⚔️✨</div>
+            <div class="space-y-1">
+                <span class="text-xs text-amber-400 font-bold tracking-widest uppercase">DEFENSE SUCCESS!</span>
+                <h3 class="font-game text-2xl text-white">討 伐 成 功 ！！</h3>
+            </div>
+            
+            <div id="victoryMonsterName" class="text-sm font-bold text-slate-300">
+                無限ショート動画スライムを退治した！
+            </div>
+
+            <!-- Rewards Box -->
+            <div class="bg-slate-800/90 border border-amber-500/30 rounded-2xl p-4 flex justify-around items-center">
+                <div class="text-center">
+                    <p class="text-[10px] text-slate-400 font-bold">獲得ゴールド</p>
+                    <p id="rewardCoins" class="font-game text-lg text-amber-400">+50 💰</p>
+                </div>
+                <div class="h-8 w-px bg-slate-700"></div>
+                <div class="text-center">
+                    <p class="text-[10px] text-slate-400 font-bold">連続成功</p>
+                    <p id="rewardStreak" class="font-game text-lg text-orange-400">1日目 🔥</p>
+                </div>
+            </div>
+
+            <button onclick="closeVictoryModal()" class="w-full py-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-game text-base rounded-2xl btn-green-glow shadow-xl">
+                報酬を受け取る！
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL: RESULT (DEFEAT) -->
+    <div id="modalDefeat" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-slate-700 rounded-3xl p-6 text-center max-w-xs w-full shadow-2xl space-y-4">
+            <div class="text-7xl">💀</div>
+            <h3 class="font-game text-xl text-slate-400">防 衛 失 敗 …</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+                誘惑モンスターにスマホの時間を奪われてしまった…！<br>次は誘惑に勝とう！
+            </p>
+            <button onclick="closeDefeatModal()" class="w-full py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm rounded-xl border border-slate-600">
+                もう一度挑戦する
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* ============================================================
+           1. DATA STRUCTURES & MONSTER DATABASE
+           ============================================================ */
+        const MONSTERS = [
+            {
+                id: 'm1',
+                name: '無限ショート動画スライム',
+                avatar: '😈',
+                quote: '「次から次へとオススメ動画が流れるゾ〜！」',
+                desc: '夜な夜な短い動画を見せ続けて睡眠時間を奪う魔物。',
+                minMinutes: 5,
+                reward: 50
+            },
+            {
+                id: 'm2',
+                name: '深夜のSNSタイムラインゾンビ',
+                avatar: '🧟‍♂️',
+                quote: '「誰かの投稿が気になって眠れないだろぉ…」',
+                desc: '通知の赤丸でユーザーを誘惑する不気味なゾンビ。',
+                minMinutes: 20,
+                reward: 100
+            },
+            {
+                id: 'm3',
+                name: 'あと1話だけアニメ魔人',
+                avatar: '🧞‍♂️',
+                quote: '「いいところで終わったぞ！次も見ようぜ！」',
+                desc: 'アニメのクリフハンガーで夜更かしを狙う魔人。',
+                minMinutes: 45,
+                reward: 200
+            },
+            {
+                id: 'm4',
+                name: '沼ゲー周回ドラゴン',
+                avatar: '🐉',
+                quote: '「スタミナが溜まったぞ…周回プレイだ！」',
+                desc: '深夜限定イベントでゲームをさせようとする竜。',
+                minMinutes: 90,
+                reward: 400
+            },
+            {
+                id: 'm5',
+                name: '夜中のおすすめ通販クモ',
+                avatar: '🕷️',
+                quote: '「ポチっちゃえよ…明日届くぞ…」',
+                desc: '買わなくてもいいものを深夜に買わせる危険な蜘蛛。',
+                minMinutes: 180,
+                reward: 800
+            },
+            {
+                id: 'm6',
+                name: '夜更かし大魔王ネムラナイ',
+                avatar: '👹',
+                quote: '「フハハ！朝までスマホを見続けるのだ！」',
+                desc: '朝までスマホ断ち（8時間）に成功した者だけが倒せる幻の大魔王。',
+                minMinutes: 420,
+                reward: 2000
+            }
+        ];
+
+        const SHOP_ITEMS = [
+            {
+                id: 's1',
+                name: '安眠のまくら',
+                icon: '🛏️',
+                desc: '獲得コインが 1.2倍 にアップ！',
+                cost: 200,
+                level: 0,
+                maxLevel: 5
+            },
+            {
+                id: 's2',
+                name: '聖なる目覚まし時計',
+                icon: '⏰',
+                desc: '防衛失敗時のペナルティ軽減！',
+                cost: 500,
+                level: 0,
+                maxLevel: 3
+            },
+            {
+                id: 's3',
+                name: '鉄壁のベッドシールド',
+                icon: '🛡️',
+                desc: '防御オーラが強化され見た目が豪華に！',
+                cost: 1000,
+                level: 0,
+                maxLevel: 1
+            }
+        ];
+
+        /* ============================================================
+           2. APP STATE
+           ============================================================ */
+        let state = {
+            coins: 0,
+            streak: 0,
+            level: 1,
+            unlockedMonsters: ['m1'],
+            timerMinutes: 30,
+            isDefending: false,
+            endTime: null,
+            timerInterval: null,
+            currentMonster: MONSTERS[0],
+            shopItems: SHOP_ITEMS
+        };
+
+        // Web Audio Synthesizer for Retro Game SFX
+        const AudioFX = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            },
+            playBeep(freq = 440, type = 'sine', duration = 0.1) {
+                try {
+                    this.init();
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch(e) {}
+            },
+            playFanfare() {
+                const notes = [261.63, 329.63, 392.00, 523.25];
+                notes.forEach((freq, idx) => {
+                    setTimeout(() => this.playBeep(freq, 'triangle', 0.25), idx * 120);
+                });
+            },
+            playAlarm() {
+                this.playBeep(880, 'sawtooth', 0.2);
+            }
+        };
+
+        /* ============================================================
+           3. LOCAL STORAGE SAVE/LOAD
+           ============================================================ */
+        function saveState() {
+            localStorage.setItem('sumaho_dachi_save', JSON.stringify(state));
+        }
+
+        function loadState() {
+            const data = localStorage.getItem('sumaho_dachi_save');
+            if (data) {
+                try {
+                    const parsed = JSON.parse(data);
+                    state = { ...state, ...parsed };
+                } catch(e) {}
+            }
+            updateHeaderUI();
+            updateCurrentMonsterByTime();
+        }
+
+        /* ============================================================
+           4. VISIBILITY & DEFENSE TIMER
+           ============================================================ */
+        let warningModalShown = false;
+
+        document.addEventListener('visibilitychange', () => {
+            if (state.isDefending) {
+                if (document.hidden) {
+                    // User navigated away or turned off screen (Good!)
+                } else {
+                    // User unlocked/opened app during defense!
+                    triggerWarning();
+                }
+            }
+        });
+
+        function triggerWarning() {
+            if (!warningModalShown) {
+                warningModalShown = true;
+                AudioFX.playAlarm();
+                document.getElementById('modalWarning').classList.remove('hidden');
+            }
+        }
+
+        function closeWarningModal() {
+            warningModalShown = false;
+            document.getElementById('modalWarning').classList.add('hidden');
+        }
+
+        function setTimerPreset(minutes) {
+            state.timerMinutes = minutes;
+            document.getElementById('timerSlider').value = minutes;
+            document.getElementById('timerPresetLabel').innerText = formatMinutesText(minutes);
+            
+            // Highlight active button
+            const btns = document.querySelectorAll('.timer-btn');
+            btns.forEach(b => {
+                b.classList.remove('bg-indigo-600', 'border-indigo-400', 'text-white', 'shadow-md');
+                b.classList.add('bg-slate-800', 'border-slate-700', 'text-slate-200');
+            });
+            event.target.classList.add('bg-indigo-600', 'border-indigo-400', 'text-white', 'shadow-md');
+            event.target.classList.remove('bg-slate-800', 'border-slate-700', 'text-slate-200');
+
+            updateCurrentMonsterByTime();
+        }
+
+        function onSliderChange(val) {
+            state.timerMinutes = parseInt(val);
+            document.getElementById('timerPresetLabel').innerText = formatMinutesText(state.timerMinutes);
+            updateCurrentMonsterByTime();
+        }
+
+        function formatMinutesText(m) {
+            if (m < 60) return `${m}分`;
+            const h = Math.floor(m / 60);
+            const rem = m % 60;
+            return rem > 0 ? `${h}時間${rem}分` : `${h}時間`;
+        }
+
+        function updateCurrentMonsterByTime() {
+            const m = state.timerMinutes;
+            let selected = MONSTERS[0];
+            for (let monster of MONSTERS) {
+                if (m >= monster.minMinutes) {
+                    selected = monster;
+                }
+            }
+            state.currentMonster = selected;
+
+            // Render Monster on Battle View
+            document.getElementById('monsterAvatar').innerText = selected.avatar;
+            document.getElementById('monsterName').innerText = selected.name;
+            document.getElementById('monsterQuote').innerText = selected.quote;
+            document.getElementById('monsterDesc').innerText = `倒すと 💰${selected.reward} コイン獲得！`;
+        }
+
+        /* ============================================================
+           5. BATTLE FLOW & CONTROLS
+           ============================================================ */
+        function startDefense() {
+            AudioFX.playBeep(523.25, 'sine', 0.2);
+            state.isDefending = true;
+            state.endTime = Date.now() + state.timerMinutes * 60 * 1000;
+            saveState();
+
+            // Switch to Active Screen
+            document.getElementById('viewBattle').classList.add('hidden');
+            document.getElementById('viewActive').classList.remove('hidden');
+
+            document.getElementById('activeMonsterName').innerText = `VS ${state.currentMonster.name}`;
+            document.getElementById('activeMonsterVisual').innerText = state.currentMonster.avatar;
+
+            // Start Countdown Loop
+            runCountdownLoop();
+        }
+
+        function runCountdownLoop() {
+            clearInterval(state.timerInterval);
+            
+            state.timerInterval = setInterval(() => {
+                const now = Date.now();
+                const remaining = state.endTime - now;
+
+                if (remaining <= 0) {
+                    clearInterval(state.timerInterval);
+                    onDefenseSuccess();
+                } else {
+                    updateCountdownDisplay(remaining);
+                }
+            }, 1000);
+
+            updateCountdownDisplay(state.endTime - Date.now());
+        }
+
+        function updateCountdownDisplay(ms) {
+            const totalSec = Math.max(0, Math.floor(ms / 1000));
+            const hrs = Math.floor(totalSec / 3600);
+            const mins = Math.floor((totalSec % 3600) / 60);
+            const secs = totalSec % 60;
+
+            const pad = (n) => String(n).padStart(2, '0');
+            document.getElementById('countdownDisplay').innerText = `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+        }
+
+        function confirmGiveUp() {
+            if (confirm("本当に降伏しますか？モンスターの誘惑に負けてしまいます…")) {
+                onDefenseFailed();
+            }
+        }
+
+        function onDefenseSuccess() {
+            state.isDefending = false;
+            clearInterval(state.timerInterval);
+
+            // Reward Calculation
+            let reward = state.currentMonster.reward;
+            const pillow = state.shopItems.find(i => i.id === 's1');
+            if (pillow && pillow.level > 0) {
+                reward = Math.floor(reward * (1 + pillow.level * 0.2));
+            }
+
+            state.coins += reward;
+            state.streak += 1;
+            
+            // Unlock monster
+            if (!state.unlockedMonsters.includes(state.currentMonster.id)) {
+                state.unlockedMonsters.push(state.currentMonster.id);
+            }
+
+            // Level Up Check
+            state.level = Math.floor(state.streak / 3) + 1;
+
+            saveState();
+            updateHeaderUI();
+
+            // Show Victory Modal
+            AudioFX.playFanfare();
+            document.getElementById('victoryMonsterName').innerText = `${state.currentMonster.name} を退治した！`;
+            document.getElementById('rewardCoins').innerText = `+${reward} 💰`;
+            document.getElementById('rewardStreak').innerText = `${state.streak}日目 🔥`;
+            
+            document.getElementById('viewActive').classList.add('hidden');
+            document.getElementById('viewBattle').classList.remove('hidden');
+            document.getElementById('modalVictory').classList.remove('hidden');
+        }
+
+        function onDefenseFailed() {
+            state.isDefending = false;
+            clearInterval(state.timerInterval);
+            state.streak = 0; // Reset streak
+            saveState();
+            updateHeaderUI();
+
+            document.getElementById('viewActive').classList.add('hidden');
+            document.getElementById('viewBattle').classList.remove('hidden');
+            document.getElementById('modalDefeat').classList.remove('hidden');
+        }
+
+        function closeVictoryModal() {
+            document.getElementById('modalVictory').classList.add('hidden');
+        }
+
+        function closeDefeatModal() {
+            document.getElementById('modalDefeat').classList.add('hidden');
+        }
+
+        /* ============================================================
+           6. UI UPDATES & TAB SWITCHING
+           ============================================================ */
+        function updateHeaderUI() {
+            document.getElementById('playerLevel').innerText = `Lv.${state.level}`;
+            document.getElementById('playerCoins').innerText = state.coins;
+            document.getElementById('playerStreak').innerText = `${state.streak}日`;
+
+            const titles = ['夜ふかし見習い', '安眠ブレイブ', 'ナイトガード', '熟睡ナイト', '伝説の防衛神'];
+            const titleIdx = Math.min(titles.length - 1, Math.floor((state.level - 1) / 2));
+            document.getElementById('playerTitle').innerText = titles[titleIdx];
+        }
+
+        function switchTab(tab) {
+            AudioFX.playBeep(600, 'sine', 0.05);
+
+            // Hide all views
+            document.getElementById('viewBattle').classList.add('hidden');
+            document.getElementById('viewBook').classList.add('hidden');
+            document.getElementById('viewShop').classList.add('hidden');
+
+            // Reset Nav Button Styles
+            const navBtns = document.querySelectorAll('.nav-btn');
+            navBtns.forEach(btn => btn.classList.replace('text-rose-500', 'text-slate-400'));
+
+            if (tab === 'battle') {
+                document.getElementById('viewBattle').classList.remove('hidden');
+                document.getElementById('navBattle').classList.replace('text-slate-400', 'text-rose-500');
+            } else if (tab === 'book') {
+                renderMonsterBook();
+                document.getElementById('viewBook').classList.remove('hidden');
+                document.getElementById('navBook').classList.replace('text-slate-400', 'text-rose-500');
+            } else if (tab === 'shop') {
+                renderShop();
+                document.getElementById('viewShop').classList.remove('hidden');
+                document.getElementById('navShop').classList.replace('text-slate-400', 'text-rose-500');
+            }
+        }
+
+        function renderMonsterBook() {
+            const list = document.getElementById('monsterList');
+            list.innerHTML = '';
+
+            let unlockedCount = 0;
+
+            MONSTERS.forEach(m => {
+                const isUnlocked = state.unlockedMonsters.includes(m.id);
+                if (isUnlocked) unlockedCount++;
+
+                const card = document.createElement('div');
+                card.className = `glass-panel p-3 rounded-2xl flex flex-col items-center text-center space-y-1.5 border ${isUnlocked ? 'border-amber-500/40 bg-slate-800/80' : 'border-slate-800 opacity-60'}`;
+
+                card.innerHTML = `
+                    <div class="text-4xl my-1">${isUnlocked ? m.avatar : '❓'}</div>
+                    <h4 class="font-game text-xs ${isUnlocked ? 'text-amber-300' : 'text-slate-500'}">${isUnlocked ? m.name : '？？？？'}</h4>
+                    <p class="text-[10px] text-slate-400">${isUnlocked ? m.desc : `${m.minMinutes}分以上達成で撃退`}</p>
+                `;
+                list.appendChild(card);
+            });
+
+            document.getElementById('bookProgress').innerText = `${unlockedCount}/${MONSTERS.length} 解放`;
+        }
+
+        function renderShop() {
+            const list = document.getElementById('shopList');
+            list.innerHTML = '';
+
+            state.shopItems.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'glass-panel p-4 rounded-2xl flex items-center justify-between border border-slate-700/80';
+
+                const isMax = item.level >= item.maxLevel;
+
+                card.innerHTML = `
+                    <div class="flex items-center space-x-3">
+                        <div class="text-3xl bg-slate-800 p-2.5 rounded-xl border border-slate-700">${item.icon}</div>
+                        <div>
+                            <h4 class="font-bold text-sm text-slate-100">${item.name} <span class="text-xs text-indigo-400 font-game">Lv.${item.level}</span></h4>
+                            <p class="text-xs text-slate-400">${item.desc}</p>
+                        </div>
+                    </div>
+                    <button onclick="buyShopItem('${item.id}')" ${isMax || state.coins < item.cost ? 'disabled' : ''} class="px-3 py-2 ${isMax ? 'bg-slate-800 text-slate-500' : 'bg-amber-500 hover:bg-amber-400 text-slate-950'} text-xs font-bold font-game rounded-xl shadow transition">
+                        ${isMax ? 'MAX' : `💰 ${item.cost}`}
+                    </button>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        function buyShopItem(itemId) {
+            const item = state.shopItems.find(i => i.id === itemId);
+            if (item && state.coins >= item.cost && item.level < item.maxLevel) {
+                AudioFX.playBeep(800, 'triangle', 0.15);
+                state.coins -= item.cost;
+                item.level += 1;
+                item.cost = Math.floor(item.cost * 1.5);
+                saveState();
+                updateHeaderUI();
+                renderShop();
+            }
+        }
+
+        /* ============================================================
+           7. CANVAS BACKGROUND ANIMATION
+           ============================================================ */
+        function initBackgroundCanvas() {
+            const canvas = document.getElementById('bgCanvas');
+            const ctx = canvas.getContext('2d');
+
+            function resize() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            const particles = Array.from({ length: 30 }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                size: Math.random() * 2 + 1,
+                speedY: -(Math.random() * 0.5 + 0.2),
+                opacity: Math.random() * 0.5 + 0.2
+            }));
+
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#6366f1';
+
+                particles.forEach(p => {
+                    p.y += p.speedY;
+                    if (p.y < 0) p.y = canvas.height;
+
+                    ctx.globalAlpha = p.opacity;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+
+        /* ============================================================
+           8. INIT ON LOAD
+           ============================================================ */
+        window.onload = function() {
+            loadState();
+            initBackgroundCanvas();
+
+            // Resume active timer if interrupted
+            if (state.isDefending && state.endTime) {
+                if (Date.now() >= state.endTime) {
+                    onDefenseSuccess();
+                } else {
+                    document.getElementById('viewBattle').classList.add('hidden');
+                    document.getElementById('viewActive').classList.remove('hidden');
+                    runCountdownLoop();
+                }
+            }
+        };
+    </script>
+</body>
+</html>
